@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BLiNK Lab tasks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff;
+               font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+  body.nocursor, body.nocursor * { cursor: none; }
+  #stage { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  #msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+         width: min(1100px, 92vw); font-size: 28px; line-height: 1.25;
+         white-space: pre-wrap; text-align: center; }
+  .stim { position: absolute; left: 50%; top: 50%; white-space: pre; line-height: 1;
+          transform: translate(-50%, -50%); }
+  #nb, #nb1, #nb2 { font-size: 80px; font-weight: bold; }
+  #nb1 { margin-left: -100px; color: rgb(89, 89, 89); }
+  #nb2 { margin-left: -200px; color: rgb(89, 89, 89); }
+  #fl  { font-size: 40px; margin-top: -25px; }
+  #fix { font-size: 40px; font-weight: bold; margin-top: 25px; }
+  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           width: min(760px, 92vw); font-size: 20px; line-height: 1.4; text-align: left;
+           user-select: text; -webkit-user-select: text; }
+  #panel h1 { font-size: 26px; margin: 0 0 14px; }
+  #panel label { display: block; margin: 14px 0 4px; }
+  #panel input, #panel select { font-size: 20px; padding: 6px 8px; width: 220px; }
+  #panel button { font-size: 20px; padding: 10px 22px; margin: 18px 12px 0 0; cursor: pointer; }
+  #panel textarea { width: 100%; height: 120px; font-size: 12px; margin-top: 12px; }
+  #panel .small { font-size: 16px; color: #bbb; }
+  #panel .warn { color: #ffb0b0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="panel"></div>
+  <div id="msg" class="hidden"></div>
+  <div id="nb2" class="stim hidden"></div>
+  <div id="nb1" class="stim hidden"></div>
+  <div id="nb" class="stim hidden"></div>
+  <div id="fl" class="stim hidden"></div>
+  <div id="fix" class="stim hidden">+</div>
+</div>
+
+<script>
+"use strict";
+
+// where participants send the results file
+const CONTACT_EMAIL = "knf43@scarletmail.rutgers.edu";
+
+// 2-back settings (same values as nback_flanker.psyexp)
+const NB_N = 2;
+const NB_LETTERS = "ABCDEHIKLMOPRST".split("");
+const NB_BLOCKS = ["training", "normal1", "normal2"];
+const NB_TRIALS = 25;
+const NB_CHOOSE_CHANCE = 3;
+const NB_MAX_RT = 760;
+const NB_ITI = 2000;
+
+// flanker settings (same values as nback_flanker.psyexp)
+const FL_TABLE = [ // stimulus, compatible (1/0), correct key (1 = a, 2 = l)
+  ["XXXXX", 1, 1], ["XXCXX", 1, 1], ["XXVXX", 0, 2], ["XXBXX", 0, 2],
+  ["CCXCC", 1, 1], ["CCCCC", 1, 1], ["CCVCC", 0, 2], ["CCBCC", 0, 2],
+  ["VVXVV", 0, 1], ["VVCVV", 0, 1], ["VVVVV", 1, 2], ["VVBVV", 1, 2],
+  ["BBXBB", 0, 1], ["BBCBB", 0, 1], ["BBVBB", 1, 2], ["BBBBB", 1, 2],
+];
+const FL_KEYS = ["a", "l"];
+const FL_TRIALS = 50;
+const FL_MAX_RT = 2000;
+const FL_FLASH_CORRECT = 150;
+const FL_FLASH_ERROR = 300;
+const FL_ITI = 500;
+
+const TEXT = {
+  en: {
+    welcome: "Welcome!\n\nIn this session you will do two short tasks.\n\nPress SPACE to continue.",
+    break: "The first task is finished.\n\nTake a short break if you need one.\n\nPress SPACE when you are ready for the second task.",
+    end: "Thank you! The session is finished.\n\nPress SPACE to continue.",
+    nb_intro1: "In this task you will see a long series of letters, one at a time, in the same place on the screen.\n\n" +
+      "Your job is to compare each new letter with the letter that appeared TWO letters before it. The letters keep coming, so every letter is compared with the one two steps back.\n\n" +
+      "Respond when the new letter is the SAME as the one two letters before. Do not respond to any other letter.\n\n" +
+      "Press SPACE or click to continue.",
+    nb_intro1b: "Example:   K   A   K   M   A   M\n\n" +
+      "Respond on the second K (it matches the K two before it) and on the second M (it matches the M two before it). Do not respond to the other letters.\n\n" +
+      "Respond by pressing SPACE or clicking the mouse. Be quick, the letter is only on the screen for a short time.\n\n" +
+      "Press SPACE or click to continue.",
+    nb_intro2: "In the first block, the two previous letters are shown in grey to the left of the new letter to help you.\n\n" +
+      "You will also hear a high beep when you respond correctly to a match, and a low beep when you miss a match or respond to a letter that is not a match.\n\n" +
+      "Press SPACE or click to start.",
+    nb_intro3: "Now the previous letters will NOT be shown and there will be no beeps.\n\n" +
+      "Remember: respond when the letter is the same as the one TWO letters before.\n\n" +
+      "Press SPACE or click to start.",
+    nb_fb: "There were {n} trials in total in this block\n\n" +
+      "Total trials that had a match: {t1}\nTotal trials that had no match: {t2}\n" +
+      "Number of correctly matched items: {h}\nNumber of missed items: {m}\nNumber of false alarms: {fa}\n" +
+      "Percentage correct matches: {hp} %\nPercentage missed items: {mp} %\nPercentage false alarms: {fap} %\n\n" +
+      "Press SPACE or click to continue.",
+    fl_intro: "You will see five letters in a row.\n\n" +
+      "Respond to the MIDDLE letter only.\n\n" +
+      "If the middle letter is X or C, press A.\n" +
+      "If the middle letter is V or B, press L.\n\n" +
+      "Respond as quickly and accurately as you can.\n\n" +
+      "Press SPACE to start.",
+    fl_results: "Average RT in conditions:\n\nCompatible: {c} ms\nIncompatible: {i} ms\nFlanker effect: {e} ms\n\nPress SPACE to continue.",
+    setup_title: "Before you start",
+    setup_body: "This takes about 10 minutes. Please:<ul>" +
+      "<li>use a computer with a keyboard (not a phone or tablet)</li>" +
+      "<li>sit in a quiet place and turn your sound on</li>" +
+      "<li>do the tasks in one sitting, without switching to other windows</li></ul>" +
+      "The page will go to full screen when you start.",
+    id_label: "Participant number", lang_label: "Language", start: "Start",
+    id_error: "Please type your participant number.",
+    no_keyboard: "This page needs a computer with a keyboard. Please open the link on a laptop or desktop computer.",
+    done_title: "Last step: send your results",
+    done_body: "A file named <b>{file}</b> was downloaded to your computer. Please attach it to an email to <b>{email}</b>.",
+    done_fallback: "If the file did not download, press “Copy results” and paste the text into an email to the same address.",
+    download: "Download the file again", copy: "Copy results", copied: "Copied.",
+    done_close: "After you send the email, you can close this page. Thank you!",
+  },
+  es: {
+    welcome: "¡Bienvenido/a!\n\nEn esta sesión vas a hacer dos tareas cortas.\n\nPulsa la BARRA ESPACIADORA para continuar.",
+    break: "Has terminado la primera tarea.\n\nPuedes descansar un momento si lo necesitas.\n\nPulsa la BARRA ESPACIADORA cuando estés listo/a para la segunda tarea.",
+    end: "¡Gracias! La sesión ha terminado.\n\nPulsa la BARRA ESPACIADORA para continuar.",
+    nb_intro1: "En esta tarea vas a ver una serie larga de letras, una por una, en el mismo lugar de la pantalla.\n\n" +
+      "Tu tarea es comparar cada letra nueva con la letra que apareció DOS letras antes. Las letras no paran, así que cada letra se compara con la de dos posiciones atrás.\n\n" +
+      "Responde cuando la letra nueva sea IGUAL a la de dos letras antes. No respondas a ninguna otra letra.\n\n" +
+      "Pulsa la barra o haz clic para continuar.",
+    nb_intro1b: "Ejemplo:   K   A   K   M   A   M\n\n" +
+      "Responde en la segunda K (coincide con la K de dos antes) y en la segunda M (coincide con la M de dos antes). No respondas a las otras letras.\n\n" +
+      "Para responder, pulsa la BARRA ESPACIADORA o haz clic con el ratón. Responde rápido, la letra solo aparece un momento.\n\n" +
+      "Pulsa la barra o haz clic para continuar.",
+    nb_intro2: "En el primer bloque, las dos letras anteriores aparecen en gris a la izquierda de la letra nueva para ayudarte.\n\n" +
+      "También vas a oír un pitido agudo cuando respondas correctamente a una coincidencia, y un pitido grave cuando pierdas una coincidencia o respondas a una letra que no coincide.\n\n" +
+      "Pulsa la barra o haz clic para empezar.",
+    nb_intro3: "Ahora NO vas a ver las letras anteriores y no habrá pitidos.\n\n" +
+      "Recuerda: responde cuando la letra sea igual a la de DOS letras antes.\n\n" +
+      "Pulsa la barra o haz clic para empezar.",
+    nb_fb: "En este bloque hubo {n} ensayos\n\n" +
+      "Ensayos con coincidencia: {t1}\nEnsayos sin coincidencia: {t2}\n" +
+      "Coincidencias encontradas: {h}\nCoincidencias perdidas: {m}\nFalsas alarmas: {fa}\n" +
+      "Porcentaje de coincidencias encontradas: {hp} %\nPorcentaje de coincidencias perdidas: {mp} %\nPorcentaje de falsas alarmas: {fap} %\n\n" +
+      "Pulsa la barra o haz clic para continuar.",
+    fl_intro: "Vas a ver cinco letras en una fila.\n\n" +
+      "Responde solo a la letra del MEDIO.\n\n" +
+      "Si la letra del medio es X o C, pulsa A.\n" +
+      "Si la letra del medio es V o B, pulsa L.\n\n" +
+      "Responde lo más rápido y con la mayor precisión que puedas.\n\n" +
+      "Pulsa la BARRA ESPACIADORA para empezar.",
+    fl_results: "Tiempo de reacción medio:\n\nCompatible: {c} ms\nIncompatible: {i} ms\nEfecto flanker: {e} ms\n\nPulsa la BARRA ESPACIADORA para continuar.",
+    setup_title: "Antes de empezar",
+    setup_body: "Esto dura unos 10 minutos. Por favor:<ul>" +
+      "<li>usa un ordenador con teclado (no un teléfono ni una tableta)</li>" +
+      "<li>siéntate en un lugar tranquilo y activa el sonido</li>" +
+      "<li>haz las tareas de una vez, sin cambiar a otras ventanas</li></ul>" +
+      "La página pasará a pantalla completa cuando empieces.",
+    id_label: "Número de participante", lang_label: "Idioma", start: "Empezar",
+    id_error: "Escribe tu número de participante.",
+    no_keyboard: "Esta página necesita un ordenador con teclado. Abre el enlace en un portátil o un ordenador de mesa.",
+    done_title: "Último paso: envía tus resultados",
+    done_body: "Se descargó un archivo llamado <b>{file}</b> en tu ordenador. Adjúntalo en un correo a <b>{email}</b>.",
+    done_fallback: "Si el archivo no se descargó, pulsa “Copiar resultados” y pega el texto en un correo a la misma dirección.",
+    download: "Descargar el archivo otra vez", copy: "Copiar resultados", copied: "Copiado.",
+    done_close: "Después de enviar el correo, puedes cerrar esta página. ¡Gracias!",
+  },
+};
+
+const SCORE_HEADER = ["participant", "language", "task", "task_position", "block", "n_trials",
+  "hits", "misses", "false_alarms", "hit_pct", "miss_pct", "fa_pct", "mean_rt_hits_ms",
+  "accuracy_pct", "rt_compatible_ms", "rt_incompatible_ms", "flanker_effect_ms"];
+const NBACK_HEADER = ["participant", "language", "task_position", "block", "trial", "score",
+  "match", "miss", "false_alarm", "rt_ms", "is_target", "letter", "nback1", "nback2"];
+const FLANKER_HEADER = ["participant", "language", "task_position", "trial", "stimulus",
+  "compatible", "correct_key", "response", "status", "correct", "rt_ms"];
+
+const params = new URLSearchParams(location.search);
+const SPEED = Math.max(1, Number(params.get("test_speed")) || 1); // 1 for participants; only raised for automated checks
+const $ = (id) => document.getElementById(id);
+const show = (id) => $(id).classList.remove("hidden");
+const hide = (id) => $(id).classList.add("hidden");
+
+const session = { info: null, T: null, order: null, stamp: null,
+                  scores: [], nback: [], flanker: [], started: null,
+                  blurs: 0, fullscreen_exits: 0, frame_ms: null };
+
+// helpers
+const randint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const choice = (xs) => xs[Math.floor(Math.random() * xs.length)];
+const pct = (a, b) => (b ? Math.round(a / b * 1000) / 10 : 0).toFixed(1);
+const meanMs = (xs) => xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : "NA";
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+const pad = (n) => String(n).padStart(2, "0");
+const csvCell = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvRows = (header, rows) => [header.join(",")].concat(rows.map((r) => header.map((k) => csvCell(r[k])).join(","))).join("\n");
+
+function taskOrder(participant, pick) {
+  if (pick === "nback") return ["nback", "flanker"];
+  if (pick === "flanker") return ["flanker", "nback"];
+  const digits = String(participant).match(/\d+/g);
+  const odd = digits ? Number(digits[digits.length - 1]) % 2 === 1 : true;
+  return odd ? ["nback", "flanker"] : ["flanker", "nback"];
+}
+
+// timing: stimuli are put on the screen at a screen refresh and the response clock starts at that moment
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r(performance.now())));
+// wait until ms have passed since t0, checked every screen refresh
+function until(t0, ms) {
+  const target = t0 + ms / SPEED;
+  return new Promise((resolve) => {
+    const tick = () => { if (performance.now() >= target - (session.frame_ms || 16.7) / 2) resolve(); else requestAnimationFrame(tick); };
+    tick();
+  });
+}
+const wait = (ms) => until(performance.now(), ms);
+
+async function measureFrame() {
+  const ts = [];
+  for (let i = 0; i < 31; i++) ts.push(await nextFrame());
+  const d = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+  return Math.round(d[15] * 10) / 10;
+}
+
+// sound
+let audio = null;
+function beep(freq, ms) {
+  try {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = freq; gain.gain.value = 0.2;
+    osc.connect(gain); gain.connect(audio.destination);
+    osc.start(); osc.stop(audio.currentTime + ms / 1000);
+  } catch (e) { /* no sound available */ }
+}
+
+// one response listener at a time
+let listener = null;
+function onKey(e) {
+  if (e.code === "Space" || e.key === " ") e.preventDefault();
+  if (e.repeat || !listener) return;
+  const key = e.code === "Space" ? "space" : (e.key || "").toLowerCase();
+  listener({ key, t: performance.now() });
+}
+function onMouse(e) {
+  if (e.button !== 0 || !listener) return;
+  listener({ key: "click", t: performance.now() });
+}
+window.addEventListener("keydown", onKey);
+window.addEventListener("mousedown", onMouse);
+window.addEventListener("blur", () => { if (session.started) session.blurs++; });
+document.addEventListener("fullscreenchange", () => {
+  if (session.started && !document.fullscreenElement) session.fullscreen_exits++;
+});
+
+// collect the first accepted response within ms after t0 (or null)
+function response(keys, t0, ms) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => { if (!done) { done = true; listener = null; resolve(r); } };
+    listener = (ev) => { if (keys.includes(ev.key)) finish({ key: ev.key, rt: (ev.t - t0) * SPEED }); };
+    until(t0, ms).then(() => finish(null));
+  });
+}
+
+async function waitScreen(text, allowClick) {
+  $("msg").textContent = text; show("msg");
+  await wait(300);
+  await new Promise((resolve) => {
+    listener = (ev) => { if (ev.key === "space" || (allowClick && ev.key === "click")) { listener = null; resolve(); } };
+  });
+  hide("msg");
+  await nextFrame();
+}
+
+function saveScore(row) {
+  const full = {};
+  SCORE_HEADER.forEach((k) => full[k] = "");
+  Object.assign(full, row, { participant: session.info.participant, language: session.info.language });
+  session.scores.push(full);
+}
+
+// 2-back
+async function runNback() {
+  const T = session.T, pos = session.order.indexOf("nback") + 1;
+  document.body.classList.remove("nocursor");
+  await waitScreen(T.nb_intro1, true);
+  await waitScreen(T.nb_intro1b, true);
+  await waitScreen(T.nb_intro2, true);
+  for (const block of NB_BLOCKS) {
+    const training = block === "training";
+    if (!training) await waitScreen(T.nb_intro3, true);
+    let nback1 = null, nback2 = null;
+    let t1 = 0, t2 = 0, hits = 0, misses = 0, fas = 0;
+    const hitRts = [];
+    for (let trial = 1; trial <= NB_TRIALS; trial++) {
+      let letter, isTarget = false;
+      if (randint(1, NB_CHOOSE_CHANCE) === 1 && trial > NB_N) { letter = nback2; isTarget = true; }
+      else letter = choice(NB_LETTERS.filter((l) => l !== nback2));
+      $("nb").textContent = letter; $("nb1").textContent = nback1 || ""; $("nb2").textContent = nback2 || "";
+      await nextFrame();
+      show("nb"); if (training) { show("nb1"); show("nb2"); }
+      const t0 = performance.now();
+      const r = await response(["space", "click"], t0, NB_MAX_RT);
+      const responded = r !== null;
+      const match = +(isTarget && responded), miss = +(isTarget && !responded), fa = +(!isTarget && responded);
+      if (match) { if (training) beep(1000, 150); hitRts.push(r.rt); }
+      else if ((miss || fa) && training) beep(300, 300);
+      await until(t0, NB_MAX_RT);
+      hide("nb"); hide("nb1"); hide("nb2");
+      await wait(NB_ITI);
+      t1 += +isTarget; t2 += +!isTarget; hits += match; misses += miss; fas += fa;
+      session.nback.push({ participant: session.info.participant, language: session.info.language,
+        task_position: pos, block, trial, score: +(responded === isTarget), match, miss, false_alarm: fa,
+        rt_ms: responded ? Math.round(r.rt) : "", is_target: +isTarget, letter,
+        nback1: nback1 || "", nback2: nback2 || "" });
+      nback2 = nback1; nback1 = letter;
+    }
+    saveScore({ task: "nback", task_position: pos, block, n_trials: NB_TRIALS,
+      hits, misses, false_alarms: fas, hit_pct: pct(hits, t1), miss_pct: pct(misses, t1), fa_pct: pct(fas, t2),
+      mean_rt_hits_ms: meanMs(hitRts), accuracy_pct: pct(hits + (t2 - fas), NB_TRIALS) });
+    await waitScreen(fill(T.nb_fb, { n: NB_TRIALS, t1, t2, h: hits, m: misses, fa: fas,
+      hp: pct(hits, t1), mp: pct(misses, t1), fap: pct(fas, t2) }), true);
+  }
+  document.body.classList.add("nocursor");
+}
+
+// flanker
+async function runFlanker() {
+  const T = session.T, pos = session.order.indexOf("flanker") + 1;
+  document.body.classList.add("nocursor");
+  const flash = async (color, dur) => {
+    $("fix").style.color = color;
+    hide("fl"); show("fix"); await wait(dur);
+    hide("fix"); await wait(dur);
+    show("fix"); await wait(dur);
+    hide("fix");
+  };
+  await waitScreen(T.fl_intro, false);
+  const rtCon = [], rtInc = [];
+  let nCorrect = 0;
+  for (let i = 0; i < FL_TRIALS; i++) {
+    const [s, comp, key] = choice(FL_TABLE);
+    $("fix").style.color = "white"; $("fl").textContent = s;
+    await nextFrame();
+    show("fix"); show("fl");
+    const t0 = performance.now();
+    const r = await response(FL_KEYS, t0, FL_MAX_RT);
+    let resp = "", status = 3, rt = ""; // status as in PsyToolkit: 1 correct, 2 wrong, 3 too slow
+    if (r) { resp = r.key; status = resp === FL_KEYS[key - 1] ? 1 : 2; rt = Math.round(r.rt); }
+    if (status === 1) {
+      nCorrect++; (comp ? rtCon : rtInc).push(rt);
+      await flash("green", FL_FLASH_CORRECT);
+    } else {
+      await flash("red", FL_FLASH_ERROR);
+    }
+    await wait(FL_ITI);
+    session.flanker.push({ participant: session.info.participant, language: session.info.language,
+      task_position: pos, trial: i + 1, stimulus: s, compatible: comp, correct_key: FL_KEYS[key - 1],
+      response: resp, status, correct: +(status === 1), rt_ms: rt });
+  }
+  const c = meanMs(rtCon), inc = meanMs(rtInc);
+  const e = (c === "NA" || inc === "NA") ? "NA" : inc - c;
+  saveScore({ task: "flanker", task_position: pos, block: "all", n_trials: FL_TRIALS,
+    accuracy_pct: pct(nCorrect, FL_TRIALS), rt_compatible_ms: c, rt_incompatible_ms: inc, flanker_effect_ms: e });
+  await waitScreen(fill(T.fl_results, { c, i: inc, e }), false);
+}
+
+// results file: three tables in the lab format plus a session table
+function resultsText() {
+  const i = session.info;
+  const meta = [
+    ["participant", i.participant], ["language", i.language], ["order", session.order.join(" then ")],
+    ["source", "online"], ["started", session.started], ["finished", new Date().toISOString()],
+    ["frame_ms", session.frame_ms], ["window", innerWidth + "x" + innerHeight],
+    ["screen", screen.width + "x" + screen.height], ["pixel_ratio", devicePixelRatio],
+    ["window_blurs", session.blurs], ["fullscreen_exits", session.fullscreen_exits],
+    ["test_speed", SPEED], ["browser", navigator.userAgent],
+  ];
+  return ["## scores", csvRows(SCORE_HEADER, session.scores),
+          "## nback", csvRows(NBACK_HEADER, session.nback),
+          "## flanker", csvRows(FLANKER_HEADER, session.flanker),
+          "## session", "field,value\n" + meta.map((r) => r.map(csvCell).join(",")).join("\n")].join("\n") + "\n";
+}
+
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+function finish() {
+  const T = session.T, text = resultsText();
+  const name = `${session.info.participant}_nback_flanker_online_${session.stamp}.csv`;
+  session.text = text; session.file = name;
+  try { localStorage.setItem("nback_flanker_" + session.info.participant, text); } catch (e) { /* storage not available */ }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  document.body.classList.remove("nocursor");
+  $("panel").innerHTML =
+    `<h1>${T.done_title}</h1><p>${fill(T.done_body, { file: name, email: CONTACT_EMAIL })}</p>` +
+    `<p class="small">${T.done_fallback}</p>` +
+    `<button id="again">${T.download}</button><button id="copy">${T.copy}</button> <span id="copied" class="small"></span>` +
+    `<textarea id="raw" readonly></textarea><p>${T.done_close}</p>`;
+  $("raw").value = text;
+  $("again").onclick = () => download(name, text);
+  $("copy").onclick = async () => {
+    $("raw").select();
+    try { await navigator.clipboard.writeText(text); } catch (e) { document.execCommand("copy"); }
+    $("copied").textContent = T.copied;
+  };
+  show("panel");
+  download(name, text);
+}
+
+async function run() {
+  session.started = new Date().toISOString();
+  session.frame_ms = await measureFrame();
+  await waitScreen(session.T.welcome, false);
+  for (let k = 0; k < session.order.length; k++) {
+    if (k === 1) await waitScreen(session.T.break, false);
+    if (session.order[k] === "nback") await runNback(); else await runFlanker();
+  }
+  await waitScreen(session.T.end, false);
+  finish();
+}
+
+// start page
+function startPage() {
+  let lang = params.get("lang") === "es" ? "es" : "en";
+  const draw = () => {
+    const T = TEXT[lang];
+    const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+    $("panel").innerHTML =
+      `<h1>${T.setup_title}</h1><div>${T.setup_body}</div>` +
+      (touchOnly ? `<p class="warn">${T.no_keyboard}</p>` : "") +
+      `<label for="pid">${T.id_label}</label><input id="pid" inputmode="numeric" autocomplete="off">` +
+      `<label for="lang">${T.lang_label}</label><select id="lang"><option value="en">English</option><option value="es">Español</option></select>` +
+      `<div><button id="go">${T.start}</button> <span id="err" class="warn"></span></div>`;
+    $("pid").value = (params.get("id") || "").replace(/[^\w-]/g, "");
+    $("lang").value = lang;
+    $("lang").onchange = () => { const keep = $("pid").value; lang = $("lang").value; draw(); $("pid").value = keep; };
+    $("go").onclick = () => {
+      const pid = $("pid").value.trim().replace(/[^\w-]/g, "");
+      if (!pid) { $("err").textContent = T.id_error; return; }
+      const d = new Date();
+      session.info = { participant: pid, language: lang };
+      session.T = TEXT[lang];
+      session.order = taskOrder(pid, params.get("order"));
+      session.stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+      try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { /* no sound available */ }
+      const el = document.documentElement;
+      const fs = el.requestFullscreen ? el.requestFullscreen() : Promise.resolve();
+      Promise.resolve(fs).catch(() => {}).then(() => { hide("panel"); document.body.classList.add("nocursor"); run(); });
+    };
+  };
+  draw();
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (session.started && !session.file) { e.preventDefault(); e.returnValue = ""; }
+});
+startPage();
+</script>
+</body>
+</html>
